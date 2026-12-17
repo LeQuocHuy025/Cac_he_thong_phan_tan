@@ -1,0 +1,1302 @@
+{
+  "info": {
+    "name": "Module 2 - Demo từng chức năng",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Bấm từng request theo thứ tự. Mỗi lần Send, xem tab Test Results để biết ĐÚNG/SAI. Tab Docs ghi kết quả mong đợi. Folder 1-9: gọi thẳng 5001/5002. Folder 10: chạy chung cả nhóm qua Gateway."
+  },
+  "item": [
+    {
+      "name": "1. Health - 2 bản sao còn sống",
+      "description": "",
+      "item": [
+        {
+          "name": "1.1 Health bản sao 5001",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/health",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "health"
+              ]
+            },
+            "description": "Đúng khi: 200, status UP."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[ĐÚNG] Trả về 200\", () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json();",
+                  "pm.test(\"[ĐÚNG] status = UP, port = 5001\", () => { pm.expect(d.status).to.eql(\"UP\"); pm.expect(d.port).to.eql(5001); });",
+                  "pm.collectionVariables.set(\"served_by_1\", d.served_by);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "1.2 Health bản sao 5002",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url_2}}/health",
+              "host": [
+                "{{base_url_2}}"
+              ],
+              "path": [
+                "health"
+              ]
+            },
+            "description": "Đúng khi: 200, UP, served_by khác bản 5001."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[ĐÚNG] Trả về 200\", () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json();",
+                  "pm.test(\"[ĐÚNG] status = UP, port = 5002\", () => { pm.expect(d.status).to.eql(\"UP\"); pm.expect(d.port).to.eql(5002); });",
+                  "pm.test(\"[ĐÚNG] Là tiến trình khác với 5001 (served_by khác nhau)\", () => pm.expect(d.served_by).to.not.eql(pm.collectionVariables.get(\"served_by_1\")));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2. Xem kho",
+      "description": "",
+      "item": [
+        {
+          "name": "2.1 Xem kho ở 5001",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/inventory",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "inventory"
+              ]
+            },
+            "description": "Đúng khi: 200, 4 sản phẩm, available = stock - reserved."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[ĐÚNG] Trả về 200\", () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json();",
+                  "pm.test(\"[ĐÚNG] Có 4 sản phẩm\", () => pm.expect(d.items.length).to.eql(4));",
+                  "pm.test(\"[ĐÚNG] available = stock - reserved ở mọi sản phẩm\", () => d.items.forEach(i => pm.expect(i.available).to.eql(i.stock - i.reserved)));",
+                  "pm.collectionVariables.set(\"kho_5001\", JSON.stringify(d.items));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2.2 Xem kho ở 5002 (so với 5001)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url_2}}/inventory",
+              "host": [
+                "{{base_url_2}}"
+              ],
+              "path": [
+                "inventory"
+              ]
+            },
+            "description": "Đúng khi: dữ liệu giống hệt 5001, chỉ khác served_by."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[ĐÚNG] Trả về 200\", () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json();",
+                  "pm.test(\"[ĐÚNG] 5002 thấy CÙNG dữ liệu với 5001 (dùng chung database)\", () => pm.expect(d.items).to.eql(JSON.parse(pm.collectionVariables.get(\"kho_5001\"))));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2.3 Xem 1 sản phẩm SP001",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/inventory/SP001",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "inventory",
+                "SP001"
+              ]
+            },
+            "description": "Đúng khi: 200, thông tin SP001."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[ĐÚNG] Trả về 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"[ĐÚNG] Đúng sản phẩm SP001\", () => pm.expect(pm.response.json().sku).to.eql(\"SP001\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2.4 Xem sản phẩm không tồn tại (mong đợi 404)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/inventory/ABC",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "inventory",
+                "ABC"
+              ]
+            },
+            "description": "Đúng khi: 404."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[ĐÚNG] Trả về 404 vì mã ABC không có\", () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "3. Báo giá (Pricing)",
+      "description": "",
+      "item": [
+        {
+          "name": "3.1 Báo giá SP001 mua 1 cái",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/price/SP001?quantity=1",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "price",
+                "SP001"
+              ],
+              "query": [
+                {
+                  "key": "quantity",
+                  "value": "1"
+                }
+              ]
+            },
+            "description": "Đúng khi: giảm 0%, đơn giá 500000, tổng 500000."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[ĐÚNG] Trả về 200\", () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json();",
+                  "pm.test(\"[ĐÚNG] Giảm 0%\", () => pm.expect(d.discount_percent).to.eql(0));",
+                  "pm.test(\"[ĐÚNG] Đơn giá = 500000\", () => pm.expect(d.unit_price).to.eql(500000));",
+                  "pm.test(\"[ĐÚNG] Tổng tiền = 500000\", () => pm.expect(d.total_price).to.eql(500000));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.2 Báo giá SP001 mua 5 cái",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/price/SP001?quantity=5",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "price",
+                "SP001"
+              ],
+              "query": [
+                {
+                  "key": "quantity",
+                  "value": "5"
+                }
+              ]
+            },
+            "description": "Đúng khi: giảm 5%, đơn giá 475000, tổng 2375000."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[ĐÚNG] Trả về 200\", () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json();",
+                  "pm.test(\"[ĐÚNG] Giảm 5%\", () => pm.expect(d.discount_percent).to.eql(5));",
+                  "pm.test(\"[ĐÚNG] Đơn giá = 475000\", () => pm.expect(d.unit_price).to.eql(475000));",
+                  "pm.test(\"[ĐÚNG] Tổng tiền = 2375000\", () => pm.expect(d.total_price).to.eql(2375000));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.3 Báo giá SP001 mua 10 cái",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/price/SP001?quantity=10",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "price",
+                "SP001"
+              ],
+              "query": [
+                {
+                  "key": "quantity",
+                  "value": "10"
+                }
+              ]
+            },
+            "description": "Đúng khi: giảm 10%, đơn giá 450000, tổng 4500000."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[ĐÚNG] Trả về 200\", () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json();",
+                  "pm.test(\"[ĐÚNG] Giảm 10%\", () => pm.expect(d.discount_percent).to.eql(10));",
+                  "pm.test(\"[ĐÚNG] Đơn giá = 450000\", () => pm.expect(d.unit_price).to.eql(450000));",
+                  "pm.test(\"[ĐÚNG] Tổng tiền = 4500000\", () => pm.expect(d.total_price).to.eql(4500000));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "4. Giữ hàng (soft-state)",
+      "description": "",
+      "item": [
+        {
+          "name": "4.1 Giữ 2 cái SP001 ở 5001",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/reserve",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "reserve"
+              ]
+            },
+            "description": "Đúng khi: 201, HELD, stock KHÔNG đổi, reserved tăng 2.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sku\": \"SP001\",\n  \"quantity\": 2\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Lấy số liệu kho TRƯỚC khi gửi request, để lát nữa so sánh",
+                  "pm.sendRequest(pm.collectionVariables.get(\"base_url\") + \"/inventory/SP001\", function (err, res) {",
+                  "    const p = res.json();",
+                  "    pm.collectionVariables.set(\"before_stock\", p.stock);",
+                  "    pm.collectionVariables.set(\"before_reserved\", p.reserved);",
+                  "    console.log(\"TRƯỚC: SP001 stock=\" + p.stock + \" reserved=\" + p.reserved + \" available=\" + p.available);",
+                  "});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[ĐÚNG] Trả về 201\", () => pm.response.to.have.status(201));",
+                  "const r = pm.response.json();",
+                  "pm.test(\"[ĐÚNG] Trạng thái HELD (đang giữ), có thời hạn expired_at\", () => { pm.expect(r.status).to.eql(\"HELD\"); pm.expect(r.expired_at).to.be.a(\"string\"); });",
+                  "pm.collectionVariables.set(\"reservation_id\", r.reservation_id);",
+                  "const bs = Number(pm.collectionVariables.get(\"before_stock\")), br = Number(pm.collectionVariables.get(\"before_reserved\"));",
+                  "// Đọc lại kho từ bản sao KIA (5002)",
+                  "pm.sendRequest(pm.collectionVariables.get(\"base_url_2\") + \"/inventory/SP001\", function (err, res) {",
+                  "    const p = res.json();",
+                  "    console.log(\"SAU (đọc ở 5002): SP001 stock=\" + p.stock + \" reserved=\" + p.reserved + \" available=\" + p.available);",
+                  "    pm.test(\"[ĐÚNG] Tồn kho gốc KHÔNG bị trừ (stock vẫn = \" + bs + \")\", () => pm.expect(p.stock).to.eql(bs));",
+                  "    pm.test(\"[ĐÚNG] reserved tăng đúng 2 (\" + br + \" -> \" + (br + 2) + \")\", () => pm.expect(p.reserved).to.eql(br + 2));",
+                  "    pm.test(\"[ĐÚNG] Bản sao 5002 thấy ngay phiếu giữ tạo ở 5001\", () => pm.expect(p.reserved).to.eql(br + 2));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4.2 Giữ quá số hàng còn (mong đợi 409)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/reserve",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "reserve"
+              ]
+            },
+            "description": "Đúng khi: 409 OutOfStock.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sku\": \"SP004\",\n  \"quantity\": 99\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[ĐÚNG] Trả về 409 (không đủ hàng)\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"[ĐÚNG] Lỗi là OutOfStock\", () => pm.expect(pm.response.json().detail.error).to.eql(\"OutOfStock\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4.3 Xem phiếu vừa giữ (ở 5002)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url_2}}/reserve/{{reservation_id}}",
+              "host": [
+                "{{base_url_2}}"
+              ],
+              "path": [
+                "reserve",
+                "{{reservation_id}}"
+              ]
+            },
+            "description": "Đúng khi: 200, HELD. Phiếu tạo ở 5001 nhưng xem ở 5002 vẫn thấy."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[ĐÚNG] Trả về 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"[ĐÚNG] Phiếu đang HELD\", () => pm.expect(pm.response.json().status).to.eql(\"HELD\"));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "5. Xác nhận thanh toán (Module 3 gọi)",
+      "description": "",
+      "item": [
+        {
+          "name": "5.1 Xác nhận thanh toán (ở 5002)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url_2}}/reserve/{{reservation_id}}/confirm",
+              "host": [
+                "{{base_url_2}}"
+              ],
+              "path": [
+                "reserve",
+                "{{reservation_id}}",
+                "confirm"
+              ]
+            },
+            "description": "Đúng khi: 200, PAID, stock giảm 2."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Lấy số liệu kho TRƯỚC khi gửi request, để lát nữa so sánh",
+                  "pm.sendRequest(pm.collectionVariables.get(\"base_url\") + \"/inventory/SP001\", function (err, res) {",
+                  "    const p = res.json();",
+                  "    pm.collectionVariables.set(\"before_stock\", p.stock);",
+                  "    pm.collectionVariables.set(\"before_reserved\", p.reserved);",
+                  "    console.log(\"TRƯỚC: SP001 stock=\" + p.stock + \" reserved=\" + p.reserved + \" available=\" + p.available);",
+                  "});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const bs = Number(pm.collectionVariables.get(\"before_stock\"));",
+                  "if (pm.response.code === 410) {",
+                  "    pm.test(\"[SAI] Phiếu đã HẾT HẠN trước khi xác nhận. Hãy chạy lại 4.1 rồi bấm 5.1 nhanh hơn\", () => pm.expect.fail(\"410 expired\"));",
+                  "} else {",
+                  "    pm.test(\"[ĐÚNG] Trả về 200\", () => pm.response.to.have.status(200));",
+                  "    pm.test(\"[ĐÚNG] Trạng thái PAID (đã thanh toán)\", () => pm.expect(pm.response.json().status).to.eql(\"PAID\"));",
+                  "    pm.sendRequest(pm.collectionVariables.get(\"base_url\") + \"/inventory/SP001\", function (err, res) {",
+                  "        const p = res.json();",
+                  "        console.log(\"SAU: SP001 stock=\" + p.stock + \" reserved=\" + p.reserved);",
+                  "        pm.test(\"[ĐÚNG] Lúc này mới trừ kho gốc: stock \" + bs + \" -> \" + (bs - 2), () => pm.expect(p.stock).to.eql(bs - 2));",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "5.2 Xác nhận lần 2 (không được trừ thêm)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/reserve/{{reservation_id}}/confirm",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "reserve",
+                "{{reservation_id}}",
+                "confirm"
+              ]
+            },
+            "description": "Đúng khi: 200, stock không đổi."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Lấy số liệu kho TRƯỚC khi gửi request, để lát nữa so sánh",
+                  "pm.sendRequest(pm.collectionVariables.get(\"base_url\") + \"/inventory/SP001\", function (err, res) {",
+                  "    const p = res.json();",
+                  "    pm.collectionVariables.set(\"before_stock\", p.stock);",
+                  "    pm.collectionVariables.set(\"before_reserved\", p.reserved);",
+                  "    console.log(\"TRƯỚC: SP001 stock=\" + p.stock + \" reserved=\" + p.reserved + \" available=\" + p.available);",
+                  "});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const bs = Number(pm.collectionVariables.get(\"before_stock\"));",
+                  "pm.test(\"[ĐÚNG] Vẫn trả về 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"[ĐÚNG] Vẫn là PAID\", () => pm.expect(pm.response.json().status).to.eql(\"PAID\"));",
+                  "pm.sendRequest(pm.collectionVariables.get(\"base_url\") + \"/inventory/SP001\", function (err, res) {",
+                  "    pm.test(\"[ĐÚNG] stock KHÔNG bị trừ thêm (vẫn = \" + bs + \")\", () => pm.expect(res.json().stock).to.eql(bs));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "5.3 Huỷ phiếu đã thanh toán (mong đợi 409)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/reserve/{{reservation_id}}/cancel",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "reserve",
+                "{{reservation_id}}",
+                "cancel"
+              ]
+            },
+            "description": "Đúng khi: 409."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[ĐÚNG] Trả về 409 vì phiếu đã PAID thì không huỷ được\", () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "6. Huỷ giữ hàng",
+      "description": "",
+      "item": [
+        {
+          "name": "6.1 Giữ 2 cái SP001 (để huỷ)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/reserve",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "reserve"
+              ]
+            },
+            "description": "Tạo 1 phiếu mới để demo huỷ.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sku\": \"SP001\",\n  \"quantity\": 2\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[ĐÚNG] Trả về 201, HELD\", () => { pm.response.to.have.status(201); pm.expect(pm.response.json().status).to.eql(\"HELD\"); });",
+                  "pm.collectionVariables.set(\"cancel_id\", pm.response.json().reservation_id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "6.2 Huỷ phiếu (ở 5002)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url_2}}/reserve/{{cancel_id}}/cancel",
+              "host": [
+                "{{base_url_2}}"
+              ],
+              "path": [
+                "reserve",
+                "{{cancel_id}}",
+                "cancel"
+              ]
+            },
+            "description": "Đúng khi: 200, CANCELLED, reserved giảm 2 ngay."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Lấy số liệu kho TRƯỚC khi gửi request, để lát nữa so sánh",
+                  "pm.sendRequest(pm.collectionVariables.get(\"base_url\") + \"/inventory/SP001\", function (err, res) {",
+                  "    const p = res.json();",
+                  "    pm.collectionVariables.set(\"before_stock\", p.stock);",
+                  "    pm.collectionVariables.set(\"before_reserved\", p.reserved);",
+                  "    console.log(\"TRƯỚC: SP001 stock=\" + p.stock + \" reserved=\" + p.reserved + \" available=\" + p.available);",
+                  "});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const br = Number(pm.collectionVariables.get(\"before_reserved\"));",
+                  "pm.test(\"[ĐÚNG] Trả về 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"[ĐÚNG] Trạng thái CANCELLED\", () => pm.expect(pm.response.json().status).to.eql(\"CANCELLED\"));",
+                  "pm.sendRequest(pm.collectionVariables.get(\"base_url\") + \"/inventory/SP001\", function (err, res) {",
+                  "    pm.test(\"[ĐÚNG] Hàng được nhả NGAY: reserved \" + br + \" -> \" + (br - 2), () => pm.expect(res.json().reserved).to.eql(br - 2));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "7. Retry cùng order_id (không giữ trùng)",
+      "description": "",
+      "item": [
+        {
+          "name": "7.1 Giữ hàng lần 1 (ở 5001)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/reserve",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "reserve"
+              ]
+            },
+            "description": "Đúng khi: 201.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sku\": \"SP002\",\n  \"quantity\": 1,\n  \"order_id\": \"{{order_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Tạo 1 mã đơn mới cho lần demo này",
+                  "pm.collectionVariables.set(\"order_id\", \"ORD-\" + Date.now());",
+                  "",
+                  "// Lấy số liệu kho TRƯỚC khi gửi request, để lát nữa so sánh",
+                  "pm.sendRequest(pm.collectionVariables.get(\"base_url\") + \"/inventory/SP002\", function (err, res) {",
+                  "    const p = res.json();",
+                  "    pm.collectionVariables.set(\"before_stock\", p.stock);",
+                  "    pm.collectionVariables.set(\"before_reserved\", p.reserved);",
+                  "    console.log(\"TRƯỚC: SP002 stock=\" + p.stock + \" reserved=\" + p.reserved + \" available=\" + p.available);",
+                  "});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[ĐÚNG] Lần 1 trả về 201 (tạo mới)\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set(\"retry_id\", pm.response.json().reservation_id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "7.2 Gửi lại y hệt (ở 5002, giả lập client bấm lại)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url_2}}/reserve",
+              "host": [
+                "{{base_url_2}}"
+              ],
+              "path": [
+                "reserve"
+              ]
+            },
+            "description": "Đúng khi: 200, cùng reservation_id, chỉ giữ 1 cái.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sku\": \"SP002\",\n  \"quantity\": 1,\n  \"order_id\": \"{{order_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const br = Number(pm.collectionVariables.get(\"before_reserved\"));",
+                  "pm.test(\"[ĐÚNG] Lần 2 trả về 200 (không tạo mới)\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"[ĐÚNG] Trả lại ĐÚNG phiếu cũ (cùng reservation_id)\", () => pm.expect(pm.response.json().reservation_id).to.eql(pm.collectionVariables.get(\"retry_id\")));",
+                  "pm.sendRequest(pm.collectionVariables.get(\"base_url\") + \"/inventory/SP002\", function (err, res) {",
+                  "    pm.test(\"[ĐÚNG] Chỉ giữ 1 cái, không phải 2 (reserved \" + br + \" -> \" + (br + 1) + \")\", () => pm.expect(res.json().reserved).to.eql(br + 1));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "8. Tự nhả hàng khi hết hạn (TTL)",
+      "description": "",
+      "item": [
+        {
+          "name": "8.1 Giữ 1 cái SP003 rồi KHÔNG thanh toán",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/reserve",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "reserve"
+              ]
+            },
+            "description": "Sau khi bấm, chờ hết thời gian TTL (60 giây nếu bật --ttl 60) rồi bấm 8.2.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sku\": \"SP003\",\n  \"quantity\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Lấy số liệu kho TRƯỚC khi gửi request, để lát nữa so sánh",
+                  "pm.sendRequest(pm.collectionVariables.get(\"base_url\") + \"/inventory/SP003\", function (err, res) {",
+                  "    const p = res.json();",
+                  "    pm.collectionVariables.set(\"ttl_stock\", p.stock);",
+                  "    pm.collectionVariables.set(\"ttl_reserved\", p.reserved);",
+                  "    console.log(\"TRƯỚC: SP003 stock=\" + p.stock + \" reserved=\" + p.reserved + \" available=\" + p.available);",
+                  "});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[ĐÚNG] Trả về 201, HELD\", () => { pm.response.to.have.status(201); pm.expect(pm.response.json().status).to.eql(\"HELD\"); });",
+                  "const r = pm.response.json();",
+                  "pm.collectionVariables.set(\"ttl_id\", r.reservation_id);",
+                  "pm.collectionVariables.set(\"ttl_expired_at\", r.expired_at);",
+                  "console.log(\"Phiếu sẽ hết hạn sau \" + r.ttl_seconds + \" giây. Chờ rồi bấm 8.2\");"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "8.2 Kiểm tra SAU KHI chờ hết hạn",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/reserve/{{ttl_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "reserve",
+                "{{ttl_id}}"
+              ]
+            },
+            "description": "Đúng khi: EXPIRED, reserved về như cũ, xác nhận bị 410."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const left = Math.ceil((new Date(pm.collectionVariables.get(\"ttl_expired_at\")) - new Date()) / 1000);",
+                  "if (left > 0) {",
+                  "    pm.test(\"[CHƯA ĐỦ GIỜ] Còn \" + left + \" giây nữa mới hết hạn. Đợi rồi bấm Send lại\", () => pm.expect.fail(\"chưa hết hạn\"));",
+                  "} else {",
+                  "    pm.test(\"[ĐÚNG] Phiếu chuyển sang EXPIRED\", () => pm.expect(pm.response.json().status).to.eql(\"EXPIRED\"));",
+                  "    const br = Number(pm.collectionVariables.get(\"ttl_reserved\"));",
+                  "    pm.sendRequest(pm.collectionVariables.get(\"base_url\") + \"/inventory/SP003\", function (err, res) {",
+                  "        pm.test(\"[ĐÚNG] Hàng đã tự nhả: reserved về \" + br, () => pm.expect(res.json().reserved).to.eql(br));",
+                  "    });",
+                  "    pm.sendRequest({url: pm.collectionVariables.get(\"base_url\") + \"/reserve/\" + pm.collectionVariables.get(\"ttl_id\") + \"/confirm\", method: \"POST\"}, function (err, res) {",
+                  "        pm.test(\"[ĐÚNG] Xác nhận thanh toán phiếu hết hạn bị từ chối (410)\", () => pm.expect(res.code).to.eql(410));",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "9. Báo danh với Gateway",
+      "description": "",
+      "item": [
+        {
+          "name": "9.1 Đăng ký lại với Gateway",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/admin/register",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "register"
+              ]
+            },
+            "description": "Đúng khi: 200. registered=true nếu Gateway đang chạy, false nếu chưa, và server vẫn sống."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[ĐÚNG] Server trả 200, không crash\", () => pm.response.to.have.status(200));",
+                  "const ok = pm.response.json().registered;",
+                  "pm.test(ok ? \"[ĐÚNG] Đã đăng ký với Gateway (Gateway đang chạy)\" : \"[ĐÚNG] Gateway chưa chạy nên registered=false, nhưng service vẫn sống\", () => pm.expect(ok).to.be.a(\"boolean\"));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "10. Chạy chung cả nhóm (Postman -> Gateway)",
+      "description": "",
+      "item": [
+        {
+          "name": "10.1 Xem Registry của Gateway",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{gateway_url}}/registry",
+              "host": [
+                "{{gateway_url}}"
+              ],
+              "path": [
+                "registry"
+              ]
+            },
+            "description": "Đúng khi: inventory có 2 node (5001, 5002). Đường dẫn /registry là của Gateway giả lập, Gateway thật của Module 1 có thể khác."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[ĐÚNG] Gateway trả 200\", () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json();",
+                  "pm.test(\"[ĐÚNG] Có 2 node inventory đã tự báo danh\", () => pm.expect((d.inventory || []).length).to.eql(2));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "10.2 Xem kho qua Gateway (bấm 2 lần)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{gateway_url}}/inventory",
+              "host": [
+                "{{gateway_url}}"
+              ],
+              "path": [
+                "inventory"
+              ]
+            },
+            "description": "Đúng khi: bấm Send 2 lần, served_by đổi luân phiên 5001 / 5002. Client chỉ biết 1 địa chỉ Gateway."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[ĐÚNG] 200\", () => pm.response.to.have.status(200));",
+                  "const by = pm.response.json().served_by;",
+                  "const last = pm.collectionVariables.get(\"last_served_by\");",
+                  "if (last) pm.test(\"[ĐÚNG] Round-Robin: lần này do bản sao khác phục vụ (\" + by + \")\", () => pm.expect(by).to.not.eql(last));",
+                  "pm.collectionVariables.set(\"last_served_by\", by);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "10.3 Checkout (Module 3 gọi Kho giữ hàng rồi thanh toán)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{checkout_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{gateway_url}}/checkout",
+              "host": [
+                "{{gateway_url}}"
+              ],
+              "path": [
+                "checkout"
+              ]
+            },
+            "description": "Đúng khi: 200 SUCCESS, kho SP001 giảm 1. Xem log: Gateway -> Module 3 -> Gateway -> Module 2 (reserve, rồi confirm).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sku\": \"SP001\",\n  \"quantity\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"checkout_key\", pm.variables.replaceIn(\"{{$guid}}\"));",
+                  "// Lấy số liệu kho TRƯỚC khi gửi request, để lát nữa so sánh",
+                  "pm.sendRequest(pm.collectionVariables.get(\"base_url\") + \"/inventory/SP001\", function (err, res) {",
+                  "    const p = res.json();",
+                  "    pm.collectionVariables.set(\"before_stock\", p.stock);",
+                  "    pm.collectionVariables.set(\"before_reserved\", p.reserved);",
+                  "    console.log(\"TRƯỚC: SP001 stock=\" + p.stock + \" reserved=\" + p.reserved + \" available=\" + p.available);",
+                  "});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[ĐÚNG] 200, thanh toán thành công\", () => { pm.response.to.have.status(200); pm.expect(pm.response.json().status).to.eql(\"SUCCESS\"); });",
+                  "const bs = Number(pm.collectionVariables.get(\"before_stock\"));",
+                  "pm.sendRequest(pm.collectionVariables.get(\"base_url\") + \"/inventory/SP001\", function (err, res) {",
+                  "    pm.test(\"[ĐÚNG] Kho SP001 bị trừ đúng 1: \" + bs + \" -> \" + (bs - 1), () => pm.expect(res.json().stock).to.eql(bs - 1));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "10.4 Checkout lại CÙNG mã (giả lập client retry)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{checkout_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{gateway_url}}/checkout",
+              "host": [
+                "{{gateway_url}}"
+              ],
+              "path": [
+                "checkout"
+              ]
+            },
+            "description": "Đúng khi: 200, kho không đổi. Module 3 không trừ tiền lần 2, Module 2 không giữ hàng lần 2.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sku\": \"SP001\",\n  \"quantity\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Lấy số liệu kho TRƯỚC khi gửi request, để lát nữa so sánh",
+                  "pm.sendRequest(pm.collectionVariables.get(\"base_url\") + \"/inventory/SP001\", function (err, res) {",
+                  "    const p = res.json();",
+                  "    pm.collectionVariables.set(\"before_stock\", p.stock);",
+                  "    pm.collectionVariables.set(\"before_reserved\", p.reserved);",
+                  "    console.log(\"TRƯỚC: SP001 stock=\" + p.stock + \" reserved=\" + p.reserved + \" available=\" + p.available);",
+                  "});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[ĐÚNG] Vẫn 200 thành công\", () => pm.response.to.have.status(200));",
+                  "const bs = Number(pm.collectionVariables.get(\"before_stock\"));",
+                  "pm.sendRequest(pm.collectionVariables.get(\"base_url\") + \"/inventory/SP001\", function (err, res) {",
+                  "    pm.test(\"[ĐÚNG] Kho KHÔNG bị trừ thêm (vẫn = \" + bs + \")\", () => pm.expect(res.json().stock).to.eql(bs));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "10.5 Checkout khi Module 3 sập giữa chừng",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{checkout_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{gateway_url}}/checkout",
+              "host": [
+                "{{gateway_url}}"
+              ],
+              "path": [
+                "checkout"
+              ]
+            },
+            "description": "Chỉ chạy được với Module 3 giả lập (có tuỳ chọn crash_after_reserve). Đúng khi: 503, SP003 đang bị giữ. Chờ hết TTL rồi bấm 2.3 hoặc xem kho: reserved về như cũ.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sku\": \"SP003\",\n  \"quantity\": 1,\n  \"crash_after_reserve\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"checkout_key\", pm.variables.replaceIn(\"{{$guid}}\"));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[ĐÚNG] 503 (Module 3 giả lập sập sau khi đã giữ hàng)\", () => pm.response.to.have.status(503));",
+                  "pm.sendRequest(pm.collectionVariables.get(\"base_url\") + \"/inventory/SP003\", function (err, res) {",
+                  "    pm.test(\"[ĐÚNG] Hàng đang bị giữ (reserved > 0). Chờ hết TTL rồi xem kho: hàng tự nhả\", () => pm.expect(res.json().reserved).to.be.above(0));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:5001"
+    },
+    {
+      "key": "base_url_2",
+      "value": "http://localhost:5002"
+    },
+    {
+      "key": "gateway_url",
+      "value": "http://localhost:8000"
+    },
+    {
+      "key": "checkout_key",
+      "value": ""
+    },
+    {
+      "key": "last_served_by",
+      "value": ""
+    },
+    {
+      "key": "reservation_id",
+      "value": ""
+    },
+    {
+      "key": "cancel_id",
+      "value": ""
+    },
+    {
+      "key": "retry_id",
+      "value": ""
+    },
+    {
+      "key": "order_id",
+      "value": ""
+    },
+    {
+      "key": "ttl_id",
+      "value": ""
+    },
+    {
+      "key": "ttl_expired_at",
+      "value": ""
+    },
+    {
+      "key": "before_stock",
+      "value": ""
+    },
+    {
+      "key": "before_reserved",
+      "value": ""
+    },
+    {
+      "key": "ttl_stock",
+      "value": ""
+    },
+    {
+      "key": "ttl_reserved",
+      "value": ""
+    },
+    {
+      "key": "served_by_1",
+      "value": ""
+    },
+    {
+      "key": "kho_5001",
+      "value": ""
+    }
+  ]
+}
