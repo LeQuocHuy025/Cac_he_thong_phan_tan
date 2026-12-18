@@ -1,0 +1,674 @@
+{
+  "info": {
+    "name": "Module 3 - Order & Idempotent Payment",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Chạy chay_demo.bat trước. Bấm theo thứ tự, xem tab Test Results."
+  },
+  "item": [
+    {
+      "name": "1. Mua hàng và retry",
+      "item": [
+        {
+          "name": "1.1 Xem số dư ban đầu",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gateway_url}}/order/accounts/KH001",
+            "description": "Ghi nhớ số dư."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[ĐÚNG] HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json();",
+                  "pm.collectionVariables.set(\"balance\", d.balance);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "1.2 Checkout",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{key}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gateway_url}}/checkout",
+            "description": "Mã UUID mới được tạo tự động.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sku\": \"SP002\",\n  \"quantity\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"key\", pm.variables.replaceIn(\"{{$guid}}\"));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[ĐÚNG] HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json();",
+                  "pm.test(\"[ĐÚNG] SUCCESS, không phải trùng\", () => pm.expect(d.status === \"SUCCESS\" && d.duplicate === false).to.be.true);",
+                  "pm.collectionVariables.set(\"paid\", d.paid);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "1.3 Bấm lại CÙNG mã (bấm 5 lần)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{key}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gateway_url}}/checkout",
+            "description": "Vẫn thành công nhưng duplicate = true. Log Module 3: không trừ tiền.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sku\": \"SP002\",\n  \"quantity\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[ĐÚNG] HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json();",
+                  "pm.test(\"[ĐÚNG] duplicate = true\", () => pm.expect(d.duplicate === true).to.be.true);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "1.4 Số dư chỉ giảm 1 lần",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gateway_url}}/order/accounts/KH001",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[ĐÚNG] HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json();",
+                  "pm.test(\"[ĐÚNG] Giảm đúng 1 lần\", () => pm.expect(d.balance === Number(pm.collectionVariables.get(\"balance\")) - Number(pm.collectionVariables.get(\"paid\"))).to.be.true);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "1.5 Bảng processed_payments",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gateway_url}}/order/payments",
+            "description": "Mỗi UUID chỉ có 1 dòng."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[ĐÚNG] HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json();",
+                  "pm.test(\"[ĐÚNG] Mã này có đúng 1 dòng\", () => pm.expect(d.items.filter(p => p.idempotency_key === pm.collectionVariables.get(\"key\")).length === 1).to.be.true);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "1.6 Tra cứu đơn",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gateway_url}}/checkout/{{key}}",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[ĐÚNG] HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json();",
+                  "pm.test(\"[ĐÚNG] COMPLETED\", () => pm.expect(d.order_status === \"COMPLETED\").to.be.true);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2. Request không hợp lệ",
+      "item": [
+        {
+          "name": "2.1 Thiếu Idempotency-Key",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gateway_url}}/checkout",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sku\": \"SP002\",\n  \"quantity\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[ĐÚNG] HTTP 400\", () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2.2 Dùng lại mã cho đơn khác",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{key}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gateway_url}}/checkout",
+            "description": "Chạy sau 1.2.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sku\": \"SP002\",\n  \"quantity\": 2\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[ĐÚNG] HTTP 422\", () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2.3 Hết hàng",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{key}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gateway_url}}/checkout",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sku\": \"SP003\",\n  \"quantity\": 99\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"key\", pm.variables.replaceIn(\"{{$guid}}\"));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[ĐÚNG] HTTP 409\", () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2.4 Không đủ tiền",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{key}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gateway_url}}/checkout",
+            "description": "Hàng được nhả ngay, không chờ TTL.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sku\": \"SP002\",\n  \"quantity\": 1,\n  \"account_id\": \"KH002\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"key\", pm.variables.replaceIn(\"{{$guid}}\"));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[ĐÚNG] HTTP 402\", () => pm.response.to.have.status(402));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "3. Sập giữa chừng",
+      "item": [
+        {
+          "name": "3.1 Sập sau khi giữ hàng",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{key}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gateway_url}}/checkout",
+            "description": "503, chưa trừ tiền.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sku\": \"SP002\",\n  \"quantity\": 1,\n  \"crash_after_reserve\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"key\", pm.variables.replaceIn(\"{{$guid}}\"));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[ĐÚNG] HTTP 503\", () => pm.response.to.have.status(503));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.2 Client gửi lại cùng mã",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{key}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gateway_url}}/checkout",
+            "description": "Bấm trong thời gian TTL (30 giây). Quá hạn sẽ nhận 410.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sku\": \"SP002\",\n  \"quantity\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[ĐÚNG] HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.3 Sập sau khi trừ tiền",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{key}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gateway_url}}/checkout",
+            "description": "503. Đừng gửi lại, xem log Module 3: job nền tự xác nhận.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sku\": \"SP002\",\n  \"quantity\": 1,\n  \"crash_after_charge\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"key\", pm.variables.replaceIn(\"{{$guid}}\"));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[ĐÚNG] HTTP 503\", () => pm.response.to.have.status(503));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.4 Đơn tự hoàn tất (đợi khoảng 10 giây)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gateway_url}}/checkout/{{key}}",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[ĐÚNG] HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json();",
+                  "pm.test(\"[ĐÚNG] COMPLETED dù client không retry\", () => pm.expect(d.order_status === \"COMPLETED\").to.be.true);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "4. Kho chết (tắt cả 5001 và 5002 trước khi chạy)",
+      "item": [
+        {
+          "name": "4.1 Xem số dư",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gateway_url}}/order/accounts/KH001",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[ĐÚNG] HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json();",
+                  "pm.collectionVariables.set(\"balance\", d.balance);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4.2 Checkout khi Kho chết",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{key}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gateway_url}}/checkout",
+            "description": "503, Module 3 không crash.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sku\": \"SP002\",\n  \"quantity\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"key\", pm.variables.replaceIn(\"{{$guid}}\"));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[ĐÚNG] HTTP 503\", () => pm.response.to.have.status(503));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4.3 Không mất tiền",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gateway_url}}/order/accounts/KH001",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[ĐÚNG] HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json();",
+                  "pm.test(\"[ĐÚNG] Số dư không đổi\", () => pm.expect(d.balance === Number(pm.collectionVariables.get(\"balance\"))).to.be.true);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4.4 Bật lại Kho, gửi lại cùng mã",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{key}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gateway_url}}/checkout",
+            "description": "Bật lại 5001/5002, đợi báo danh xong rồi bấm.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sku\": \"SP002\",\n  \"quantity\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[ĐÚNG] HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "gateway_url",
+      "value": "http://localhost:8000"
+    },
+    {
+      "key": "key",
+      "value": ""
+    },
+    {
+      "key": "balance",
+      "value": ""
+    },
+    {
+      "key": "paid",
+      "value": ""
+    }
+  ]
+}
