@@ -1,0 +1,244 @@
+{
+  "info": {
+    "name": "Module 1 - Service Registry & API Gateway (Võ Gia Huy)",
+    "description": "Bộ request Postman kiểm thử Module 1 (UDDI-Lite Service Registry, Round-Robin API Gateway, Failover 503) và tích hợp đầy đủ với Module 2 (Inventory) & Module 3 (Order/Payment).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "gateway_url",
+      "value": "http://127.0.0.1:8000"
+    },
+    {
+      "key": "reservation_id",
+      "value": ""
+    },
+    {
+      "key": "checkout_uuid",
+      "value": "11111111-2222-4333-8444-555555555555"
+    }
+  ],
+  "item": [
+    {
+      "name": "01. Gateway & Service Registry (UDDI-Lite)",
+      "item": [
+        {
+          "name": "1.1 Xem thông tin tổng quan Gateway (GET /)",
+          "request": {
+            "method": "GET",
+            "url": "{{gateway_url}}/"
+          }
+        },
+        {
+          "name": "1.2 Kiểm tra Gateway sống (GET /health)",
+          "request": {
+            "method": "GET",
+            "url": "{{gateway_url}}/health"
+          }
+        },
+        {
+          "name": "1.3 Xem danh bạ Registry gọn (GET /registry)",
+          "request": {
+            "method": "GET",
+            "url": "{{gateway_url}}/registry"
+          }
+        },
+        {
+          "name": "1.4 Xem chi tiết Registry & đếm Round-Robin (GET /registry/details)",
+          "request": {
+            "method": "GET",
+            "url": "{{gateway_url}}/registry/details"
+          }
+        },
+        {
+          "name": "1.5 Tự báo danh thủ công 1 node (POST /register)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"service_name\": \"inventory\",\n  \"ip\": \"127.0.0.1\",\n  \"port\": 5001,\n  \"url\": \"http://127.0.0.1:5001\",\n  \"instance_id\": \"manual-test:5001\"\n}"
+            },
+            "url": "{{gateway_url}}/register"
+          }
+        },
+        {
+          "name": "1.6 Gỡ thủ công 1 node (POST /deregister)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"service_name\": \"inventory\",\n  \"url\": \"http://127.0.0.1:5001\"\n}"
+            },
+            "url": "{{gateway_url}}/deregister"
+          }
+        }
+      ]
+    },
+    {
+      "name": "02. Cân bằng tải Round-Robin -> Module 2 (Inventory)",
+      "item": [
+        {
+          "name": "2.1 Xem kho (Bấm Send nhiều lần để xem Round-Robin 5001 <-> 5002)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "console.log('X-Gateway-Target:', pm.response.headers.get('X-Gateway-Target'));",
+                  "console.log('X-Served-By:', pm.response.headers.get('X-Served-By'));",
+                  "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{gateway_url}}/inventory"
+          }
+        },
+        {
+          "name": "2.2 Xem chi tiết 1 sản phẩm (GET /inventory/SP001)",
+          "request": {
+            "method": "GET",
+            "url": "{{gateway_url}}/inventory/SP001"
+          }
+        },
+        {
+          "name": "2.3 Báo giá có chiết khấu (GET /inventory/price/SP001?quantity=5)",
+          "request": {
+            "method": "GET",
+            "url": "{{gateway_url}}/inventory/price/SP001?quantity=5"
+          }
+        },
+        {
+          "name": "2.4 Giữ hàng Soft-state (POST /inventory/reserve)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200 || pm.response.code === 201) {",
+                  "  const data = pm.response.json();",
+                  "  if (data.reservation_id) pm.collectionVariables.set('reservation_id', data.reservation_id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sku\": \"SP001\",\n  \"quantity\": 2,\n  \"order_id\": \"{{$guid}}\"\n}"
+            },
+            "url": "{{gateway_url}}/inventory/reserve"
+          }
+        },
+        {
+          "name": "2.5 Xác nhận giữ hàng (POST /inventory/reserve/{id}/confirm)",
+          "request": {
+            "method": "POST",
+            "url": "{{gateway_url}}/inventory/reserve/{{reservation_id}}/confirm"
+          }
+        }
+      ]
+    },
+    {
+      "name": "03. Luồng ghép đầy đủ 3 tầng -> Module 3 (Order & Payment)",
+      "item": [
+        {
+          "name": "3.1 Xem số dư tài khoản KH001 (GET /order/accounts/KH001)",
+          "request": {
+            "method": "GET",
+            "url": "{{gateway_url}}/order/accounts/KH001"
+          }
+        },
+        {
+          "name": "3.2 Đặt hàng & Thanh toán luỹ đẳng (Bấm Send 2-5 lần với cùng checkout_uuid)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{checkout_uuid}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sku\": \"SP001\",\n  \"quantity\": 1,\n  \"account_id\": \"KH001\"\n}"
+            },
+            "url": "{{gateway_url}}/checkout"
+          }
+        },
+        {
+          "name": "3.3 Tra cứu đơn hàng theo UUID (GET /checkout/{uuid})",
+          "request": {
+            "method": "GET",
+            "url": "{{gateway_url}}/checkout/{{checkout_uuid}}"
+          }
+        },
+        {
+          "name": "3.4 Xem lịch sử thanh toán (GET /order/payments)",
+          "request": {
+            "method": "GET",
+            "url": "{{gateway_url}}/order/payments"
+          }
+        }
+      ]
+    },
+    {
+      "name": "04. Demo chịu lỗi (Fault Tolerance -> HTTP 503)",
+      "item": [
+        {
+          "name": "4.1 Gọi service chưa có node nào đăng ký -> 503 Service Unavailable",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả về 503 Service Unavailable thay vì crash', () => pm.response.to.have.status(503));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{gateway_url}}/billing/status"
+          }
+        },
+        {
+          "name": "4.2 Gọi /inventory sau khi đã tắt hết bản sao Kho -> 503 Service Unavailable",
+          "request": {
+            "method": "GET",
+            "url": "{{gateway_url}}/inventory"
+          }
+        }
+      ]
+    }
+  ]
+}
