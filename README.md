@@ -1,7 +1,7 @@
 # Nền tảng quản lý đơn hàng và tồn kho theo kiến trúc hướng dịch vụ
 
 Đồ án môn **Các hệ thống phân tán** (Track E), Học viện Công nghệ Bưu chính Viễn thông.
-Giảng viên hướng dẫn: Nguyễn Hà Thanh.
+Giảng viên hướng dẫn: Lê Hà Thanh.
 
 Đồ án là phần backend của một hệ thống bán hàng, tách thành ba dịch vụ độc lập. Khách chỉ gọi một địa chỉ duy nhất là Gateway. Hệ thống không có giao diện, dùng Postman để gửi request.
 
