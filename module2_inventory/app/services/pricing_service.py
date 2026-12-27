@@ -18,6 +18,7 @@ class ProductNotFound(Exception):
     pass
 
 
+# Tìm % giảm giá theo số lượng mua
 def discount_for(quantity: int) -> float:
     for min_qty, percent in DISCOUNT_TIERS:
         if quantity >= min_qty:
@@ -25,6 +26,7 @@ def discount_for(quantity: int) -> float:
     return 0.0
 
 
+# Tính đơn giá sau giảm và tổng tiền
 def calculate(base_price: float, quantity: int) -> dict:
     percent = discount_for(quantity)
     unit_price = round(base_price * (1 - percent / 100), 2)
@@ -35,6 +37,7 @@ def calculate(base_price: float, quantity: int) -> dict:
     }
 
 
+# Báo giá 1 sản phẩm theo mã sku, không có thì báo lỗi ProductNotFound
 def quote(sku: str, quantity: int) -> dict:
     with read_tx() as conn:
         row = product_repo.get_with_availability(conn, sku, now_str())
